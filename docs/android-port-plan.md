@@ -9,6 +9,9 @@ performance guide; nothing here has been built or run.
 K1 evidence levels in brackets (`measured`, `verified-log`, `unverified`) are
 the guide's own.
 
+Scope: Android is the only build target. The Linux jobs (QEMU tests, renderer
+parity) are test harnesses for it, not desktop releases.
+
 ## Current code (verified by reading)
 
 - Guest memory is one 256 MiB `calloc` (`runtime/src/recomp_entry.c`). No

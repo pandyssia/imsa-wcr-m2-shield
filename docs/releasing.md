@@ -1,6 +1,11 @@
 # Building Releases in GitHub Actions
 
-The **Release** workflow ([`.github/workflows/release-build.yml`](../.github/workflows/release-build.yml))
+> This fork builds only for Android, and the desktop workflows described here
+> have been removed. The disc-image setup still applies to the planned Android
+> build. The removed fetch steps are in commit 6147f76, in
+> `.github/workflows/release-build.yml`.
+
+The **Release** workflow (`.github/workflows/release-build.yml`)
 builds the same playable packages as the local release process, on
 GitHub-hosted runners. It needs the supported disc image at CMake configure
 time, so the image is kept in a separate **private** repository and downloaded

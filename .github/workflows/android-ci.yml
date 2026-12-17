@@ -97,6 +97,31 @@ jobs:
       - name: Tests
         run: ctest --test-dir build --output-on-failure --parallel 4
 
+  ffmpeg:
+    name: FFmpeg (LGPL, armeabi-v7a)
+    runs-on: ubuntu-24.04
+    env:
+      NDK_VERSION: "27.3.13750724"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" >/dev/null || true
+          test -d "$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
+      - name: Build FFmpeg
+        run: |
+          bin="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          packaging/ffmpeg/build-ffmpeg.sh "$PWD/ffmpeg-android" \
+            --enable-cross-compile --target-os=android --arch=arm --cpu=cortex-a15 \
+            --cc="$bin/armv7a-linux-androideabi24-clang" \
+            --nm="$bin/llvm-nm" --ar="$bin/llvm-ar" \
+            --ranlib="$bin/llvm-ranlib" --strip="$bin/llvm-strip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-android-armeabi-v7a
+          path: ffmpeg-android
+          if-no-files-found: error
+
   k1-lint:
     name: K1 lint (advisory)
     runs-on: ubuntu-24.04

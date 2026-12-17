@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the FFmpeg that release packages bundle.
 #
-#   packaging/ffmpeg/build-ffmpeg.sh <prefix>
+#   packaging/ffmpeg/build-ffmpeg.sh <prefix> [extra configure arguments...]
 #
 # Distribution FFmpeg builds (Homebrew, MSYS2, Debian/Ubuntu) enable GPL
 # components, and bundling one would make the whole package GPL. This builds
@@ -19,6 +19,7 @@ url="https://ffmpeg.org/releases/ffmpeg-$version.tar.xz"
 prefix=${1:?usage: build-ffmpeg.sh <prefix>}
 mkdir -p "$prefix"
 prefix=$(cd "$prefix" && pwd)
+shift
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -46,7 +47,8 @@ jobs=${FFMPEG_BUILD_JOBS:-4}
     --disable-autodetect --disable-everything \
     --disable-avformat --disable-avfilter --disable-avdevice --disable-swscale \
     --enable-decoder=mpeg1video,mp2,mp2float \
-    --enable-parser=mpegvideo,mpegaudio
+    --enable-parser=mpegvideo,mpegaudio \
+    "$@"
 
 grep -q '^#define CONFIG_GPL 0$' config.h
 grep -q '^#define CONFIG_NONFREE 0$' config.h

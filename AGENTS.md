@@ -103,6 +103,14 @@ judge; AI runs do not verify manual controls or driving feel.
   ([verification](tests/README.md)).
 
 
+## Android (Shield Tablet)
+
+The Android port targets the Shield Tablet K1 (`armeabi-v7a`, API 24). Before
+changing rendering, CPU-bound or build code for it, read the
+[K1 guidelines](docs/android/k1-guidelines.md) and the
+[port plan](docs/android-port-plan.md). `python3 tools/k1/k1_lint.py` applies the
+static rules; its hits are prompts for review, not defects.
+
 ## Diagnostics
 
 ### Start with the interface that answers the question

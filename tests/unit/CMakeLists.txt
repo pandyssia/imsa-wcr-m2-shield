@@ -228,3 +228,8 @@ if(IMSA_HAVE_GL)
 endif()
 
 add_subdirectory(launcher)
+
+# Host floating-point mode: denormals are not flushed
+add_executable(m2_host_fp_test test_host_fp.c)
+target_include_directories(m2_host_fp_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime/include)
+add_test(NAME m2_host_fp COMMAND m2_host_fp_test)

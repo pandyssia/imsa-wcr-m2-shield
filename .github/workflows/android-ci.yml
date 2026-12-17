@@ -1,0 +1,105 @@
+name: Android CI
+
+# Stub-guest checks for the Shield Tablet port. No game data is used, so
+# nothing built here contains recompiled guest code.
+on:
+  push:
+    branches: ['android**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SDL_TAG: release-3.4.22
+
+jobs:
+  ndk:
+    name: NDK build (armeabi-v7a, API 24)
+    runs-on: ubuntu-24.04
+    env:
+      NDK_VERSION: "27.3.13750724"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install NDK and Ninja
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" >/dev/null || true
+          test -f "$ANDROID_HOME/ndk/$NDK_VERSION/build/cmake/android.toolchain.cmake"
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          echo "TOOLCHAIN=-DCMAKE_TOOLCHAIN_FILE=$ANDROID_HOME/ndk/$NDK_VERSION/build/cmake/android.toolchain.cmake -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_shared" >> "$GITHUB_ENV"
+      - name: Cache SDL3
+        id: sdl
+        uses: actions/cache@v4
+        with:
+          path: sdl-prefix
+          key: sdl-android-v7a-api24-${{ env.SDL_TAG }}-ndk${{ env.NDK_VERSION }}
+      - name: Build SDL3
+        if: steps.sdl.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$SDL_TAG" https://github.com/libsdl-org/SDL.git sdl-src
+          cmake -S sdl-src -B sdl-build -G Ninja $TOOLCHAIN -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PWD/sdl-prefix"
+          cmake --build sdl-build --parallel 4
+          cmake --install sdl-build
+      - name: Configure
+        # OpenGL stays off until the GLES renderer exists; FFmpeg is added later.
+        run: |
+          config=$(find "$PWD/sdl-prefix" -name SDL3Config.cmake -printf '%h' -quit)
+          cmake -S . -B build -G Ninja $TOOLCHAIN -DCMAKE_BUILD_TYPE=Release \
+            -DSDL3_DIR="$config" -DIMSA_WITH_GL=OFF -DIMSA_WITH_FFMPEG=OFF \
+            -DCMAKE_C_FLAGS="-Wformat -Werror=format" \
+            -DCMAKE_CXX_FLAGS="-Wformat -Werror=format"
+      - name: Build
+        run: cmake --build build --parallel 4 -- -k 0
+      - name: Check the binary's target
+        run: |
+          file build/host/m2host
+          file build/host/m2host | grep -q 'ELF 32-bit.*ARM'
+
+  armhf-tests:
+    name: Unit tests (armhf under QEMU)
+    runs-on: ubuntu-24.04
+    env:
+      QEMU_LD_PREFIX: /usr/arm-linux-gnueabihf
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross toolchain and QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf \
+            qemu-user-static binfmt-support ninja-build
+          echo "CROSS=-DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=arm -DCMAKE_C_COMPILER=arm-linux-gnueabihf-gcc -DCMAKE_CXX_COMPILER=arm-linux-gnueabihf-g++" >> "$GITHUB_ENV"
+      - name: Cache SDL3
+        id: sdl
+        uses: actions/cache@v4
+        with:
+          path: sdl-prefix
+          key: sdl-armhf-${{ env.SDL_TAG }}
+      - name: Build SDL3
+        if: steps.sdl.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$SDL_TAG" https://github.com/libsdl-org/SDL.git sdl-src
+          cmake -S sdl-src -B sdl-build -G Ninja $CROSS -DCMAKE_BUILD_TYPE=Release \
+            -DSDL_UNIX_CONSOLE_BUILD=ON -DCMAKE_INSTALL_PREFIX="$PWD/sdl-prefix"
+          cmake --build sdl-build --parallel 4
+          cmake --install sdl-build
+      - name: Configure
+        run: |
+          config=$(find "$PWD/sdl-prefix" -name SDL3Config.cmake -printf '%h' -quit)
+          cmake -S . -B build -G Ninja $CROSS -DCMAKE_BUILD_TYPE=Release \
+            -DSDL3_DIR="$config" -DIMSA_WITH_GL=OFF -DIMSA_WITH_FFMPEG=OFF
+      - name: Build
+        run: cmake --build build --parallel 4 -- -k 0
+      - name: Tests
+        run: ctest --test-dir build --output-on-failure --parallel 4
+
+  k1-lint:
+    name: K1 lint (advisory)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/k1/k1_lint.py --root . --format github --fail-on none

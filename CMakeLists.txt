@@ -46,6 +46,16 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(-ffp-contract=off -fno-fast-math)
 endif()
 
+# 32-bit ARM (the Android port and its emulated unit tests). Plain char is
+# unsigned on ARM; match the signedness the desktop builds are tested with.
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^arm" AND NOT APPLE AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+    add_compile_options(-fsigned-char)
+    if(ANDROID)
+        # Shield Tablet K1; see docs/android/k1-guidelines.md.
+        add_compile_options(-mcpu=cortex-a15 -mfpu=neon-vfpv4)
+    endif()
+endif()
+
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release CACHE STRING
         "Build type (Release default; Debug for stepping)" FORCE)

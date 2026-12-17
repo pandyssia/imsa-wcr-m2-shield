@@ -35,6 +35,7 @@
 // ---------------------------------------------------------------------------
 
 #include "ppc_ctx.h"
+#include "host_fp.h"
 #include "recomp_host.h"
 #include "recomp_helpers.h"
 #include "guest_kernel.h"
@@ -305,14 +306,7 @@ static void guest_mem_init(void) {
         }
     }
     // Disable FTZ/DAZ (PPC has gradual underflow; see ppc_ctx.h)
-#if defined(__x86_64__) || defined(_M_X64)
-    {
-        unsigned int mxcsr = 0;
-        __asm__ volatile("stmxcsr %0" : "=m"(mxcsr));
-        mxcsr &= ~0x8040u; // clear FTZ (bit 15) and DAZ (bit 6)
-        __asm__ volatile("ldmxcsr %0" :: "m"(mxcsr));
-    }
-#endif
+    recomp_host_fp_enable_denormals();
     m2_tracepoint_reset();
     m2_provenance_init();
 }
